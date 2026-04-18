@@ -1,0 +1,11 @@
+# STM32CubeIDE 忽略文件列表
+Debug/
+Release/
+*.o
+*.d
+*.su
+*.elf
+*.hex
+*.bin
+*.map
+.mxproject
