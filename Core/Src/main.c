@@ -24,7 +24,10 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "oled.h"
+#include "stdio.h"
+#include "string.h"
+#include"at8236m.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -92,17 +95,34 @@ int main(void)
   MX_TIM4_Init();
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
-
+  HAL_Delay(20);
+   OLED_Init();
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-
+	  OLED_NewFrame();
 	 // HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
-	  HAL_Delay(200);
+	  // --- 正转阶段 ---
+	  // 设置 PWM 为 3600 (约 50% 占空比)，电机开始正转
+	  Motor_SetPWM(5000);
+	  HAL_Delay(2000); // 维持 2 秒
+ // --- 刹车阶段 ---
+ // 设置 PWM 为 0，驱动器进入双高电平慢衰竭刹车模式
+	  Motor_SetPWM(0);
+	  HAL_Delay(1000); // 停止 1 秒
 
+// --- 反转阶段 ---
+// 设置 PWM 为 -3600，电机开始反转
+	  Motor_SetPWM(-5000);
+	  HAL_Delay(2000); // 维持 2 秒
+ // --- 再次刹车 ---
+	  Motor_SetPWM(0);
+	  HAL_Delay(1000);
+	  OLED_PrintString(64, 24, "好!", &font16x16, OLED_COLOR_REVERSED);
+	  OLED_ShowFrame();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
