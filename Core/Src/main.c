@@ -123,6 +123,7 @@ int main(void)
 	  HAL_Delay(1000);
 	  OLED_PrintString(64, 24, "好!", &font16x16, OLED_COLOR_REVERSED);
 	  OLED_ShowFrame();
+	  //队员C点了个外卖
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
