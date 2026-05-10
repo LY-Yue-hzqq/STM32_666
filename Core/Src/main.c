@@ -18,16 +18,19 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "adc.h"
 #include "i2c.h"
 #include "tim.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+
 #include "oled.h"
 #include "stdio.h"
 #include "string.h"
-#include"at8236m.h"
+#include "at8236m.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -59,7 +62,16 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+/**
+  * @brief  TIM6 周期回调函数（每10ms执行一次）
+  */
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+    if (htim->Instance == TIM6)
+    {
+        Motor_CalcRPM();   // 每10ms计算一次双电机转速
+    }
+}
 /* USER CODE END 0 */
 
 /**
@@ -94,33 +106,56 @@ int main(void)
   MX_TIM2_Init();
   MX_TIM4_Init();
   MX_I2C1_Init();
+  MX_TIM3_Init();
+  MX_TIM6_Init();
+  MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
-  HAL_Delay(20);
-   OLED_Init();
+
+  /* 初始化电机（启动PWM + 编码器） */
+    Motor_Init();
+
+    /* 启动 TIM6 中断（10ms周期，自动调用 Motor_CalcRPM） */
+    HAL_TIM_Base_Start_IT(&htim6);
+
+    /* 上电后小车保持停止 */
+    Car_Stop();
+
+    /* 初始化 OLED（I2C 需要短暂延时稳定） */
+      HAL_Delay(20);
+      OLED_Init();
+
+    /* 等待1秒 */
+    HAL_Delay(1000);
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+
 	  OLED_NewFrame();
-	 // HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
-	  // --- 正转阶段 ---
-	  // 设置 PWM 为 3600 (约 50% 占空比)，电机开始正转
-	  Motor_SetPWM(5000);
+	  // --- 正转阶段（双电机同时前进）---
+	  // 左右电机都以 50% 速度正转
+	  Motor_SetPWM(MOTOR_LEFT, 5000);
+	  Motor_SetPWM(MOTOR_RIGHT, 5000);
 	  HAL_Delay(2000); // 维持 2 秒
- // --- 刹车阶段 ---
- // 设置 PWM 为 0，驱动器进入双高电平慢衰竭刹车模式
-	  Motor_SetPWM(0);
+
+	  // --- 刹车阶段 ---
+	  Motor_SetPWM(MOTOR_LEFT, 0);
+	  Motor_SetPWM(MOTOR_RIGHT, 0);
 	  HAL_Delay(1000); // 停止 1 秒
 
-// --- 反转阶段 ---
-// 设置 PWM 为 -3600，电机开始反转
-	  Motor_SetPWM(-5000);
+	  // --- 反转阶段（双电机同时后退）---
+	  Motor_SetPWM(MOTOR_LEFT, -5000);
+	  Motor_SetPWM(MOTOR_RIGHT, -5000);
 	  HAL_Delay(2000); // 维持 2 秒
- // --- 再次刹车 ---
-	  Motor_SetPWM(0);
+
+	  // --- 再次刹车 ---
+	  Motor_SetPWM(MOTOR_LEFT, 0);
+	  Motor_SetPWM(MOTOR_RIGHT, 0);
 	  HAL_Delay(1000);
+
 	  OLED_PrintString(64, 24, "好!", &font16x16, OLED_COLOR_REVERSED);
 	  OLED_ShowFrame();
 	  //队员C点了个外卖
@@ -151,7 +186,12 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
   RCC_OscInitStruct.HSIState = RCC_HSI_ON;
   RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
-  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
+  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
+  RCC_OscInitStruct.PLL.PLLM = 8;
+  RCC_OscInitStruct.PLL.PLLN = 168;
+  RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
+  RCC_OscInitStruct.PLL.PLLQ = 4;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
     Error_Handler();
@@ -161,12 +201,12 @@ void SystemClock_Config(void)
   */
   RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
-  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
+  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
-  RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
-  RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
+  RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV4;
+  RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV2;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_0) != HAL_OK)
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_5) != HAL_OK)
   {
     Error_Handler();
   }

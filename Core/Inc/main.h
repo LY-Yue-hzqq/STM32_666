@@ -57,6 +57,14 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define TIM4_CH1_Pin GPIO_PIN_6
+#define TIM4_CH1_GPIO_Port GPIOA
+#define TIM4_CH2_Pin GPIO_PIN_7
+#define TIM4_CH2_GPIO_Port GPIOA
+#define MOTOR_L_DIR_Pin GPIO_PIN_12
+#define MOTOR_L_DIR_GPIO_Port GPIOB
+#define MOTOR_R_DIR_Pin GPIO_PIN_13
+#define MOTOR_R_DIR_GPIO_Port GPIOB
 #define LED_Pin GPIO_PIN_4
 #define LED_GPIO_Port GPIOB
 

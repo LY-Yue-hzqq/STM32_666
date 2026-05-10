@@ -3,46 +3,67 @@
 #define __AT8236M_H__
 
 #include "main.h"
-#include "tim.h" // 包含CubeMX生成的定时器句柄
+#include "tim.h"
+#include "gpio.h"
 
 /* ================== 1. 硬件资源宏定义 ================== */
-// PWM 定时器配置 (控制 AT8236 的 IN1 和 IN2)
+/* PWM 定时器 (双电机共用 TIM2) */
 #define MOTOR_PWM_TIM           htim2
-#define MOTOR_PWM_CH1           TIM_CHANNEL_1 // 对应 IN1
-#define MOTOR_PWM_CH2           TIM_CHANNEL_2 // 对应 IN2
+#define MOTOR_L_PWM_CH          TIM_CHANNEL_1   // PA0 -> 左AT8236 IN2
+#define MOTOR_R_PWM_CH          TIM_CHANNEL_2   // PA1 -> 右AT8236 IN2
 
-// 编码器定时器配置
-#define MOTOR_ENC_TIM           htim4
+/* 方向控制 GPIO */
+#define MOTOR_L_DIR_PORT        GPIOB
+#define MOTOR_L_DIR_PIN         GPIO_PIN_12     // PB12 -> 左AT8236 IN1
+#define MOTOR_R_DIR_PORT        GPIOB
+#define MOTOR_R_DIR_PIN         GPIO_PIN_13     // PB13 -> 右AT8236 IN1
 
-/* ================== 2. 电机物理参数宏定义 ================== */
-// MG513X 电机参数
-#define MOTOR_REDUCTION_RATIO   28.0f     // 齿轮组减速比 (1:28)
-#define MOTOR_ENCODER_LINES     13.0f     // 编码器磁环线数 (13线霍尔编码器)
-// 四倍频模式下，电机输出轴转动一圈的总脉冲数 = 减速比 * 线数 * 4
+/* 编码器定时器 */
+#define MOTOR_L_ENC_TIM         htim3           // PA6, PA7
+#define MOTOR_R_ENC_TIM         htim4           // PB6, PB7
+
+/* ================== 2. 电机物理参数 ================== */
+#define MOTOR_REDUCTION_RATIO   56.0f           // 减速比 1:56
+#define MOTOR_ENCODER_LINES     11.0f           // 编码器线数
+/* 四倍频模式下，电机输出轴转一圈的总脉冲 = 减速比 * 线数 * 4 */
+
 #define PULSES_PER_REVOLUTION   (MOTOR_REDUCTION_RATIO * MOTOR_ENCODER_LINES * 4.0f)
 // 计算结果: 28 * 13 * 4 = 1456 脉冲/转
 
-/* ================== 3. 控制参数宏定义 ================== */
-// PWM 的最大值，需与 CubeMX 中定时器的 ARR 设置值保持一致
-#define PWM_PERIOD_ARR          10000
+/* ================== 3. 控制参数 ================== */
+#define PWM_PERIOD_ARR          10000           // 与 CubeMX TIM2 的 ARR+1 一致
+#define CALC_PERIOD_MS          10.0f           // 速度计算周期 (ms)
 
-// 速度计算周期 (毫秒)，即你调用 RPM 计算函数的频率
-#define CALC_PERIOD_MS          10.0f
+/* ================== 4. 电机ID枚举 ================== */
+typedef enum {
+    MOTOR_LEFT  = 0,
+    MOTOR_RIGHT = 1,
+    MOTOR_NUM   = 2
+} Motor_ID;
 
-/* ================== 4. 结构体定义 ================== */
+/* ================== 5. 电机句柄结构体 ================== */
 typedef struct {
-    int16_t  pwm_input;      // 当前设定的PWM占空比值 (-PWM_PERIOD_ARR 到 PWM_PERIOD_ARR)
-    int16_t  encoder_count;  // 当前周期内的编码器计数值 (带符号)
-    int32_t  total_pulses;   // 累计运行脉冲数 (用于位置闭环)
-    float    rpm;            // 当前实际转速 (转/分钟)
+    int16_t  pwm_input;       // 当前PWM设定值
+    int16_t  encoder_count;   // 当前周期编码器增量
+    int32_t  total_pulses;    // 累计脉冲数（位置闭环用）
+    float    rpm;             // 实际转速 (RPM)
 } Motor_HandleTypeDef;
 
-extern Motor_HandleTypeDef hmotor;
+extern Motor_HandleTypeDef hmotor[MOTOR_NUM];
 
-/* ================== 5. 函数声明 ================== */
-void Motor_Init(void);
-void Motor_SetPWM(int16_t pwm_val);
-int16_t Motor_ReadEncoder(void);
-void Motor_CalcRPM(void);
+/* ================== 6. 函数声明 ================== */
+/* 底层电机控制 */
+void    Motor_Init(void);
+void    Motor_SetPWM(Motor_ID id, int16_t pwm_val);
+int16_t Motor_ReadEncoder(Motor_ID id);
+void    Motor_CalcRPM(void);
+
+/* 高层小车运动封装 */
+void    Car_SetSpeed(int16_t left_pwm, int16_t right_pwm);
+void    Car_Stop(void);
+void    Car_Forward(int16_t speed);
+void    Car_Backward(int16_t speed);
+void    Car_TurnLeft(int16_t speed);
+void    Car_TurnRight(int16_t speed);
 
 #endif /* __AT8236M_H__ */
