@@ -1,3 +1,4 @@
+// at8236m.c
 #include "at8236m.h"
 
 // 实例化电机控制结构体
@@ -37,7 +38,7 @@ void Motor_SetPWM(int16_t pwm_val)
     if (pwm_val > PWM_PERIOD_ARR)  pwm_val = PWM_PERIOD_ARR;
     if (pwm_val < -PWM_PERIOD_ARR) pwm_val = -PWM_PERIOD_ARR;
 
-    /* * AT8236 慢衰竭模式控制逻辑 (参考手册代码)：
+    /* AT8236 慢衰竭模式控制逻辑：
      * 正转: IN1 持续高电平(100%), IN2 输出倒置 PWM
      * 反转: IN2 持续高电平(100%), IN1 输出倒置 PWM
      * 停止: IN1 和 IN2 均为高电平 (刹车)
@@ -49,7 +50,7 @@ void Motor_SetPWM(int16_t pwm_val)
     }
     else if (pwm_val < 0)
     {
-        __HAL_TIM_SET_COMPARE(&MOTOR_PWM_TIM, MOTOR_PWM_CH1, PWM_PERIOD_ARR + pwm_val); // pwm_val 是负数，相加即为减去绝对值
+        __HAL_TIM_SET_COMPARE(&MOTOR_PWM_TIM, MOTOR_PWM_CH1, PWM_PERIOD_ARR + pwm_val);
         __HAL_TIM_SET_COMPARE(&MOTOR_PWM_TIM, MOTOR_PWM_CH2, PWM_PERIOD_ARR);
     }
     else
@@ -68,26 +69,4 @@ int16_t Motor_ReadEncoder(void)
 {
     // 获取 16 位定时器的计数值，强制转换为有符号的 int16_t 以自动处理溢出和反转
     int16_t count = (int16_t)__HAL_TIM_GET_COUNTER(&MOTOR_ENC_TIM);
-
-    // 读取后立即清零，方便下次计算增量
-    __HAL_TIM_SET_COUNTER(&MOTOR_ENC_TIM, 0);
-
-    return count;
-}
-
-/**
-  * @brief  计算电机实际转速 (RPM)
-  * @note   你需要在一个固定频率的定时器中断中调用此函数 (例如配置一个 10ms 的基本定时器中断)
-  */
-void Motor_CalcRPM(void)
-{
-    // 1. 读取增量脉冲
-    hmotor.encoder_count = Motor_ReadEncoder();
-
-    // 2. 累加总脉冲 (如果需要做位置闭环，会用到这个变量)
-    hmotor.total_pulses += hmotor.encoder_count;
-
-    // 3. 计算 RPM (转/分钟)
-    // 公式: (增量脉冲 / 转一圈的总脉冲) * (60000ms / 采样周期ms)
-    hmotor.rpm = ((float)hmotor.encoder_count / PULSES_PER_REVOLUTION) * (60000.0f / CALC_PERIOD_MS);
 }

@@ -1,3 +1,4 @@
+// at8236m.h
 #ifndef __AT8236M_H__
 #define __AT8236M_H__
 
@@ -14,11 +15,12 @@
 #define MOTOR_ENC_TIM           htim4
 
 /* ================== 2. 电机物理参数宏定义 ================== */
-// MD520Z56 电机参数
-#define MOTOR_REDUCTION_RATIO   56.0f     // 齿轮组减速比 (1:56)
-#define MOTOR_ENCODER_LINES     11.0f     // 编码器磁环线数 (11线)
+// MG513X 电机参数
+#define MOTOR_REDUCTION_RATIO   28.0f     // 齿轮组减速比 (1:28)
+#define MOTOR_ENCODER_LINES     13.0f     // 编码器磁环线数 (13线霍尔编码器)
 // 四倍频模式下，电机输出轴转动一圈的总脉冲数 = 减速比 * 线数 * 4
 #define PULSES_PER_REVOLUTION   (MOTOR_REDUCTION_RATIO * MOTOR_ENCODER_LINES * 4.0f)
+// 计算结果: 28 * 13 * 4 = 1456 脉冲/转
 
 /* ================== 3. 控制参数宏定义 ================== */
 // PWM 的最大值，需与 CubeMX 中定时器的 ARR 设置值保持一致
@@ -43,4 +45,4 @@ void Motor_SetPWM(int16_t pwm_val);
 int16_t Motor_ReadEncoder(void);
 void Motor_CalcRPM(void);
 
-#endif /* __MOTOR_H__ */
+#endif /* __AT8236M_H__ */
